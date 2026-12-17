@@ -1,0 +1,43 @@
+# 1. Buat .gitignore agar venv/ dan cache Python tidak ikut ter-push
+@"
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.DS_Store
+"@ | Out-File -FilePath .gitignore -Encoding utf8
+
+# 2. Buat requirements.txt agar mudah di-install ulang oleh tim/dosen
+@"
+streamlit
+pandas
+plotly
+faker
+"@ | Out-File -FilePath requirements.txt -Encoding utf8
+
+# 3. Buat README.md singkat untuk dokumentasi repository
+@"
+# Enterprise Data & BI Dashboard — PT Jasuindo Tiga Perkasa Tbk (JTPE)
+
+Implementasi prototipe lapisan analitik (Data Warehouse & Business Intelligence), simulasi ETL-01 s.d. ETL-06, Master Data Management (MDM), Document Management System (DMS), serta Role-Based Access Control (RBAC) untuk proses *Order-to-Delivery* lini bisnis *Commercial Printing*.
+
+## Cara Menjalankan Secara Lokal
+1. Buat dan aktifkan virtual environment:
+   \`\`\`bash
+   python -m venv venv
+   venv\Scripts\activate
+   \`\`\`
+2. Instal dependensi:
+   \`\`\`bash
+   pip install -r requirements.txt
+   \`\`\`
+3. Generate database OLTP simulasi:
+   \`\`\`bash
+   python src/db_init.py
+   \`\`\`
+4. Jalankan dashboard Streamlit:
+   \`\`\`bash
+   streamlit run app.py
+   \`\`\`
+"@ | Out-File -FilePath README.md -Encoding utf8
