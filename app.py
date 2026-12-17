@@ -1,5 +1,6 @@
-import pandas as pd
 from importlib import import_module
+
+import pandas as pd
 import streamlit as st
 
 px = import_module("plotly.express")
@@ -8,9 +9,9 @@ go = import_module("plotly.graph_objects")
 from src.etl_pipeline import load_warehouse_data
 from src.rbac_config import ROLES
 
-
-# config
-
+# ==============================================================================
+# KONFIGURASI
+# ==============================================================================
 st.set_page_config(
     page_title="Enterprise Data Dashboard | PT Jasuindo Tiga Perkasa Tbk",
     layout="wide",
@@ -33,58 +34,79 @@ TONE = {
     "warn": ["Pending", "In_Transit", "Partial", "Approved", "In_Production", "Draft"],
     "bad": ["Rework", "Unpaid", "Rejected"],
 }
+BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+PLOT_FONT = "Source Sans Pro, Source Sans 3, Source Sans, Segoe UI, Arial, sans-serif"
 
 st.markdown("""
 <style>
-    .block-container {padding-top: 1.6rem; padding-bottom: 2rem; max-width: 1500px;}
+    :root {color-scheme: light;}
+    .stApp {background-color: #F4F6FA;}
+    [data-testid="stHeader"] {background: transparent;}
+    .block-container {padding-top: 3.2rem; padding-bottom: 2rem; max-width: 1600px;}
     [data-testid="stAppDeployButton"], .stDeployButton, #MainMenu, footer {display: none !important;}
 
-    /* Sidebar */
-    [data-testid="stSidebar"][aria-expanded="true"] {min-width: 340px; max-width: 340px;}
+    /* Sidebar (lebar tetap hanya di desktop) */
     [data-testid="stSidebar"] {background: #FFFFFF; border-right: 1px solid #DCDFE4;}
-    [data-testid="stSidebar"] span[data-baseweb="tag"] {max-width: 100%;}
+    @media (min-width: 992px) {
+        [data-testid="stSidebar"][aria-expanded="true"] {min-width: 320px; max-width: 320px;}
+    }
 
     /* Header */
-    .hdr {display: flex; justify-content: space-between; align-items: flex-end;
-          border-bottom: 1px solid #DCDFE4; padding-bottom: .8rem; margin-bottom: 1rem;}
-    .main-header {font-size: 1.6rem; font-weight: 700; color: #172B4D; letter-spacing: -0.02em; line-height: 1.2;}
+    .hdr {display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+          gap: .6rem; border-bottom: 1px solid #DCDFE4; padding-bottom: .8rem; margin-bottom: 1rem;}
+    .main-header {font-size: 1.55rem; font-weight: 700; color: #172B4D; letter-spacing: -0.02em; line-height: 1.2;}
     .sub-header {font-size: .88rem; color: #5E6C84; margin-top: .2rem;}
     .role-pill {background: #E8EEF6; color: #1B365D; border: 1px solid #C9D6E8; border-radius: 999px;
                 padding: 5px 14px; font-size: .8rem; font-weight: 600; white-space: nowrap;}
 
     /* Judul seksi */
-    .section-title {font-size: 1rem; font-weight: 700; color: #172B4D; margin: 1.1rem 0 .35rem 0;
-                    padding-left: .6rem; border-left: 4px solid #4A6FA5;}
+    .section-title {font-size: .98rem; font-weight: 700; color: #172B4D; margin: .25rem 0 .5rem 0;
+                    padding-left: .6rem; border-left: 4px solid #4A6FA5; line-height: 1.3;}
 
-    /* Kartu KPI */
+    /* Kartu pembungkus grafik */
+    [class*="st-key-card_"] {background: #FFFFFF; border: 1px solid #DCDFE4; border-radius: 10px;
+                             padding: .8rem 1rem .5rem 1rem;}
+
+    /* Kartu KPI (tinggi seragam) */
     .kpi-card {background: #fff; border: 1px solid #DCDFE4; border-left: 4px solid #1B365D;
-               border-radius: 8px; padding: 14px 18px; min-height: 124px;}
+               border-radius: 10px; padding: 14px 18px; height: 150px; overflow: hidden;
+               display: flex; flex-direction: column; justify-content: space-between;}
     .kpi-card.locked {background: #F8FAFC; border-left-color: #CBD5E1;}
-    .kpi-label {font-size: .74rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #5E6C84;}
-    .kpi-value {font-size: 1.7rem; font-weight: 700; color: #172B4D; line-height: 1.3; margin: 2px 0 6px 0;}
-    .kpi-card.locked .kpi-value {font-size: 1.05rem; color: #94A3B8; margin-top: 10px;}
-    .chip {display: inline-block; font-size: .76rem; font-weight: 600; padding: 2px 10px; border-radius: 999px;}
+    .kpi-label {font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #5E6C84;}
+    .kpi-value {font-size: clamp(1.25rem, 1.8vw, 1.75rem); font-weight: 700; color: #172B4D;
+                line-height: 1.2; white-space: nowrap;}
+    .kpi-card.locked .kpi-value {font-size: 1.05rem; color: #94A3B8;}
+    .kpi-foot {display: flex; flex-direction: column; gap: 4px; align-items: flex-start;}
+    .kpi-sub {font-size: .74rem; color: #64748B; line-height: 1.3;}
+    .chip {display: inline-block; font-size: .75rem; font-weight: 600; padding: 2px 10px;
+           border-radius: 8px; line-height: 1.4;}
     .chip-good {background: #E1F0EF; color: #1F5A5E;}
     .chip-warn {background: #FBEBD5; color: #8A4208;}
     .chip-bad {background: #F8E1E1; color: #7F1D1D;}
     .chip-neutral {background: #E8EEF6; color: #34517A;}
 
-    /* Alur lineage */
-    .flow {display: flex; align-items: stretch; gap: 6px; margin: .6rem 0 1rem 0;}
-    .step {flex: 1; background: #fff; border: 1px solid #DCDFE4; border-top: 4px solid #4A6FA5;
-           border-radius: 8px; padding: 12px 14px;}
+    /* Alur lineage (responsif) */
+    .flow {display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin: .6rem 0 1rem 0;}
+    .step {position: relative; background: #fff; border: 1px solid #DCDFE4; border-top: 4px solid #4A6FA5;
+           border-radius: 10px; padding: 12px 14px; min-width: 0;}
+    .step:not(:last-child)::after {content: "›"; position: absolute; right: -14px; top: 50%;
+           transform: translateY(-50%); color: #94A3B8; font-size: 1.6rem; line-height: 1;}
     .step.locked {background: #F8FAFC; border-top-color: #CBD5E1;}
     .step-no {font-size: .7rem; font-weight: 700; color: #4A6FA5; letter-spacing: .06em;}
     .step-title {font-size: .88rem; font-weight: 700; color: #172B4D; margin-bottom: 4px;}
     .step-id {font-size: .84rem; font-weight: 600; color: #1B365D; word-break: break-all;}
     .step-detail {font-size: .78rem; color: #5E6C84; margin-top: 6px;}
-    .arrow {display: flex; align-items: center; color: #94A3B8; font-size: 1.4rem;}
     .badge {display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 9px;
             border-radius: 4px; margin-top: 6px;}
     .badge-good {background: #E1F0EF; color: #1F5A5E;}
     .badge-warn {background: #FBEBD5; color: #8A4208;}
     .badge-bad {background: #F8E1E1; color: #7F1D1D;}
     .badge-neutral {background: #EEF1F5; color: #64748B;}
+    @media (max-width: 1100px) {
+        .flow {grid-template-columns: repeat(2, 1fr);}
+        .step:not(:last-child)::after {display: none;}
+    }
+    @media (max-width: 640px) {.flow {grid-template-columns: 1fr;}}
 
     /* Tab */
     .stTabs [data-baseweb="tab-list"] {gap: 8px; border-bottom: 1px solid #DCDFE4;}
@@ -94,7 +116,9 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-
+# ==============================================================================
+# HELPER
+# ==============================================================================
 def fmt_num(x, dec=0):
     """Format angka gaya Indonesia: 1.234,56"""
     s = f"{x:,.{dec}f}"
@@ -113,7 +137,8 @@ def rupiah(x):
 
 def fdate(x):
     try:
-        return pd.to_datetime(x).strftime("%d %b %Y")
+        t = pd.to_datetime(x)
+        return f"{t.day:02d} {BULAN[t.month - 1]} {t.year}"
     except Exception:
         return str(x)
 
@@ -134,12 +159,23 @@ def section(title):
     st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
 
 
-def kpi_card(label, value, chip, tone="neutral", locked=False):
+_card_counter = 0
+
+
+def card():
+    """Wadah putih bergaya kartu untuk membungkus satu grafik."""
+    global _card_counter
+    _card_counter += 1
+    return st.container(key=f"card_{_card_counter}")
+
+
+def kpi_card(label, value, chip, tone="neutral", sub="", locked=False):
     cls = "kpi-card locked" if locked else "kpi-card"
+    sub_html = f'<div class="kpi-sub">{sub}</div>' if sub else ""
     st.markdown(
         f'<div class="{cls}"><div class="kpi-label">{label}</div>'
         f'<div class="kpi-value">{value}</div>'
-        f'<span class="chip chip-{tone}">{chip}</span></div>',
+        f'<div class="kpi-foot"><span class="chip chip-{tone}">{chip}</span>{sub_html}</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -148,22 +184,24 @@ def style_fig(fig, height=320, legend="bottom"):
     fig.update_layout(
         height=height,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF",
-        font=dict(family="Segoe UI, Inter, sans-serif", size=12, color=PALETTE["ink"]),
+        font=dict(family=PLOT_FONT, size=12, color=PALETTE["ink"]),
         margin=dict(l=8, r=8, t=8, b=8),
         hoverlabel=dict(bgcolor="white", font_size=12),
-        legend=dict(orientation="h", y=-0.22, x=0, title=None) if legend == "bottom"
+        legend=dict(orientation="h", y=-0.25, x=0, title=None) if legend == "bottom"
         else dict(orientation="v", y=0.5, x=1.0, title=None),
     )
-    fig.update_xaxes(showgrid=False, linecolor=PALETTE["border"])
-    fig.update_yaxes(gridcolor=PALETTE["grid"], linecolor=PALETTE["border"], zeroline=False)
+    fig.update_xaxes(showgrid=False, linecolor=PALETTE["border"], automargin=True)
+    fig.update_yaxes(gridcolor=PALETTE["grid"], linecolor=PALETTE["border"], zeroline=False, automargin=True)
     return fig
 
 
 def plot(fig):
-    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
 
-
+# ==============================================================================
+# LOAD DATA
+# ==============================================================================
 @st.cache_data(ttl=300, show_spinner="Memuat data dari layer analitik...")
 def get_data():
     return load_warehouse_data()
@@ -185,7 +223,9 @@ df_dq = data["dq_metrics"].copy()
 df_so["tanggal_so"] = pd.to_datetime(df_so["tanggal_so"])
 df_invoice["jatuh_tempo"] = pd.to_datetime(df_invoice["jatuh_tempo"])
 
-
+# ==============================================================================
+# SIDEBAR
+# ==============================================================================
 with st.sidebar:
     st.markdown("### PT Jasuindo Tiga Perkasa Tbk")
     st.caption("Enterprise Data Architecture (JTPE) — Commercial Printing")
@@ -216,7 +256,7 @@ def can_read(obj):
     """Cek hak baca peran aktif pada objek data (sesuai matriks RBAC 1.14.2)."""
     perm = role_info["permissions"].get(obj)
     if perm is None:
-        return True  # objek belum dikonfigurasi di rbac_config.py -> tidak diblokir
+        return True
     return "R" in str(perm).upper()
 
 
@@ -224,7 +264,9 @@ def locked_notice(obj):
     st.info(f"Akses dibatasi: peran {role_info['code']} tidak memiliki hak baca pada data {obj}.")
 
 
-
+# ==============================================================================
+# PIPELINE FILTER
+# ==============================================================================
 wo_cat = df_wo.merge(df_prod[["id_product", "nama_product", "kategori"]], on="id_product", how="left")
 
 df_so_f = df_so[
@@ -241,15 +283,14 @@ df_del_f = df_del[df_del["no_so"].isin(no_so_f)]
 df_inv_f = df_invoice[df_invoice["no_so"].isin(no_so_f)]
 df_pay_f = df_pay[df_pay["no_invoice"].isin(df_inv_f["no_invoice"])]
 
-
+# ==============================================================================
+# HEADER
+# ==============================================================================
 st.markdown(
-    f"""<div class="hdr">
-        <div>
-            <div class="main-header">Enterprise Data & BI Dashboard — Order-to-Delivery</div>
-            <div class="sub-header">Arsitektur Data To-Be Lini Bisnis Commercial Printing | PT Jasuindo Tiga Perkasa Tbk</div>
-        </div>
-        <div class="role-pill">Peran aktif: {role_info['code']} · {role_info['clearance']}</div>
-    </div>""",
+    f"""<div class="hdr"><div>
+<div class="main-header">Enterprise Data & BI Dashboard — Order-to-Delivery</div>
+<div class="sub-header">Arsitektur Data To-Be Lini Bisnis Commercial Printing | PT Jasuindo Tiga Perkasa Tbk</div>
+</div><div class="role-pill">Peran aktif: {role_info['code']} · {role_info['clearance']}</div></div>""",
     unsafe_allow_html=True,
 )
 
@@ -266,20 +307,24 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 
-
+# ==============================================================================
+# FUNGSI GRAFIK
+# ==============================================================================
 def chart_trend(df):
     m = (df.assign(bulan=df["tanggal_so"].dt.to_period("M").dt.to_timestamp())
            .groupby("bulan", as_index=False)
            .agg(nilai=("total_nilai", "sum"), jumlah=("no_so", "count")))
+    m["label"] = m["bulan"].apply(lambda d: f"{BULAN[d.month - 1]} {d.year}")
     fig = go.Figure(go.Scatter(
         x=m["bulan"], y=m["nilai"] / 1e9, mode="lines+markers",
         line=dict(color=PALETTE["navy"], width=3, shape="spline"),
         marker=dict(size=8, color=PALETTE["navy"], line=dict(color="white", width=2)),
-        fill="tozeroy", fillcolor="rgba(27,54,93,.08)", customdata=m["jumlah"],
-        hovertemplate="<b>%{x|%B %Y}</b><br>Nilai: Rp %{y:.2f} Miliar<br>Jumlah SO: %{customdata}<extra></extra>",
+        fill="tozeroy", fillcolor="rgba(27,54,93,.08)",
+        customdata=m[["jumlah", "label"]].values.tolist(),
+        hovertemplate="<b>%{customdata[1]}</b><br>Nilai: Rp %{y:.2f} Miliar<br>Jumlah SO: %{customdata[0]}<extra></extra>",
         showlegend=False,
     ))
-    fig.update_xaxes(tickformat="%b %Y", dtick="M1", title=None)
+    fig.update_xaxes(tickmode="array", tickvals=m["bulan"], ticktext=m["label"], title=None)
     fig.update_yaxes(title="Nilai Pesanan (Miliar Rp)", tickformat=".1f")
     return style_fig(fig, 330)
 
@@ -302,12 +347,13 @@ def chart_status(df):
 def chart_qty_qc(df):
     g = df.groupby(["nama_product", "status_qc"], as_index=False)["qty_produksi"].sum()
     order = g.groupby("nama_product")["qty_produksi"].sum().sort_values().index.tolist()
-    g["label"] = g["nama_product"].map(short)
+    g["label"] = g["nama_product"].map(lambda s: short(s, 30))
     fig = px.bar(g, x="qty_produksi", y="label", color="status_qc", orientation="h",
                  color_discrete_map=QC_COLOR, hover_name="nama_product",
-                 category_orders={"label": [short(o) for o in order]},
+                 category_orders={"label": [short(o, 30) for o in order]},
                  labels={"qty_produksi": "Qty Produksi", "label": "", "status_qc": "Status QC"})
     fig.update_xaxes(title="Kuantitas Cetak (qty_produksi)")
+    fig.update_yaxes(title=None)
     return style_fig(fig, 340)
 
 
@@ -319,6 +365,7 @@ def chart_inventory(df):
                  color_discrete_map={"Bahan_Baku": PALETTE["navy"], "Produk_Jadi": PALETTE["teal"]},
                  category_orders={"label": d["label"].tolist()},
                  labels={"jumlah_stok": "Jumlah Stok", "label": "", "jenis_barang": "Klasifikasi"})
+    fig.update_yaxes(title=None)
     return style_fig(fig, 340)
 
 
@@ -327,13 +374,13 @@ def chart_top_customer(df_so_x, n=5):
                 .groupby("nama_customer_clean", as_index=False)["total_nilai"].sum()
                 .nlargest(n, "total_nilai").sort_values("total_nilai"))
     d["miliar"] = d["total_nilai"] / 1e9
-    d["label"] = d["nama_customer_clean"].map(lambda s: short(s, 30))
+    d["label"] = d["nama_customer_clean"].map(lambda s: short(s, 22))
     fig = px.bar(d, x="miliar", y="label", orientation="h", text="miliar", hover_name="nama_customer_clean",
                  color_discrete_sequence=[PALETTE["steel"]])
     fig.update_traces(texttemplate="%{text:.2f} M", textposition="outside", cliponaxis=False)
-    fig.update_xaxes(title="Nilai Sales Order (Miliar Rp)")
+    fig.update_xaxes(title="Nilai SO (Miliar Rp)")
     fig.update_yaxes(title=None)
-    return style_fig(fig, 320)
+    return style_fig(fig, 300)
 
 
 def chart_invoice_status(df):
@@ -360,12 +407,14 @@ def chart_aging(df):
                  color_discrete_sequence=[PALETTE["teal"], "#CA8A04", PALETTE["amber"], PALETTE["crimson"]])
     fig.update_traces(texttemplate="%{text:,.0f}", textposition="outside")
     fig.update_layout(showlegend=False)
-    fig.update_xaxes(title=None)
-    fig.update_yaxes(title="Piutang belum lunas (Juta Rp)")
+    fig.update_xaxes(title=None, tickangle=-20)
+    fig.update_yaxes(title="Piutang (Juta Rp)")
     return style_fig(fig, 300)
 
 
-
+# ==============================================================================
+# TAB 1: EXECUTIVE BI & KPI
+# ==============================================================================
 with tab1:
     total_revenue = df_so_f["total_nilai"].sum()
     total_orders = len(df_so_f)
@@ -385,71 +434,89 @@ with tab1:
     k1, k2, k3, k4 = st.columns(4)
     with k1:
         if can_read("Sales Order"):
-            kpi_card("Total Nilai Sales Order", rupiah(total_revenue), f"{total_orders} Sales Order dalam filter")
+            kpi_card("Total Nilai Sales Order", rupiah(total_revenue), f"{total_orders} Sales Order",
+                     sub="Sesuai filter yang aktif")
         else:
             kpi_card("Total Nilai Sales Order", "Akses dibatasi", f"Peran {role_info['code']}", locked=True)
     with k2:
         if can_read("Work Order"):
             kpi_card("QC Pass Rate (Produksi)", f"{fmt_num(qc_pass_rate, 1)}%",
-                     f"{n_rework} WO Rework", "bad" if n_rework else "good")
+                     f"{n_rework} WO Rework", "bad" if n_rework else "good",
+                     sub=f"Dari {len(qc_done)} WO yang sudah melalui QC")
         else:
             kpi_card("QC Pass Rate (Produksi)", "Akses dibatasi", f"Peran {role_info['code']}", locked=True)
     with k3:
         if can_read("Delivery"):
             kpi_card("Tingkat Penerimaan Barang", f"{fmt_num(del_rate, 1)}%",
-                     f"{del_received}/{n_del} Surat Jalan Received", "good" if del_rate >= 90 else "warn")
+                     f"{del_received}/{n_del} Received", "good" if del_rate >= 90 else "warn",
+                     sub="Surat Jalan berstatus Received")
         else:
             kpi_card("Tingkat Penerimaan Barang", "Akses dibatasi", f"Peran {role_info['code']}", locked=True)
     with k4:
         if can_read("Invoice"):
             kpi_card("Pembayaran Terverifikasi", rupiah(verified_paid),
-                     f"Collection rate {fmt_num(coll_rate, 1)}% dari tagihan {rupiah(total_invoiced)}",
-                     "good" if coll_rate >= 80 else "warn")
+                     f"Collection rate {fmt_num(coll_rate, 1)}%", "good" if coll_rate >= 80 else "warn",
+                     sub=f"Dari total tagihan {rupiah(total_invoiced)}")
         else:
             kpi_card("Pembayaran Terverifikasi", "Akses dibatasi", f"Peran {role_info['code']}", locked=True)
+
+    st.write("")
 
     # Baris 2: tren + distribusi status
     c_left, c_right = st.columns([3, 2])
     with c_left:
-        section("Tren Nilai Pesanan Bulanan (Fact_Sales_Order)")
-        plot(chart_trend(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
+        with card():
+            section("Tren Nilai Pesanan Bulanan (Fact_Sales_Order)")
+            plot(chart_trend(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
     with c_right:
-        section("Distribusi Status Sales Order")
-        plot(chart_status(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
+        with card():
+            section("Distribusi Status Sales Order")
+            plot(chart_status(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
 
     # Baris 3: produksi + inventory
     c_a, c_b = st.columns(2)
     with c_a:
-        section("Kuantitas Cetak per Produk & Status QC (Fact_Production_QC)")
-        if not can_read("Work Order"):
-            locked_notice("Work Order")
-        elif df_wo_f.empty:
-            st.info("Belum ada Work Order pada filter ini.")
-        else:
-            plot(chart_qty_qc(df_wo_f))
+        with card():
+            section("Kuantitas Cetak per Produk & Status QC (Fact_Production_QC)")
+            if not can_read("Work Order"):
+                locked_notice("Work Order")
+            elif df_wo_f.empty:
+                st.info("Belum ada Work Order pada filter ini.")
+            else:
+                plot(chart_qty_qc(df_wo_f))
     with c_b:
-        section("Posisi Stok Gudang (Fact_Inventory_Movement)")
-        plot(chart_inventory(df_inv)) if can_read("Inventory") else locked_notice("Inventory")
+        with card():
+            section("Posisi Stok Gudang (Fact_Inventory_Movement)")
+            plot(chart_inventory(df_inv)) if can_read("Inventory") else locked_notice("Inventory")
 
-    # Baris 4: pelanggan + penagihan
-    c_c, c_d = st.columns(2)
+    # Baris 4: pelanggan + penagihan (3 kolom setara)
+    c_c, c_d, c_e = st.columns(3)
     with c_c:
-        section("Top 5 Pelanggan berdasarkan Nilai Sales Order")
-        plot(chart_top_customer(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
+        with card():
+            section("Top 5 Pelanggan (Nilai SO)")
+            plot(chart_top_customer(df_so_f)) if can_read("Sales Order") else locked_notice("Sales Order")
     with c_d:
-        section("Status Pelunasan & Aging Piutang Invoice (Fact_Fulfillment_Billing)")
-        if not can_read("Invoice"):
-            locked_notice("Invoice")
-        elif df_inv_f.empty:
-            st.info("Belum ada Invoice pada filter ini.")
-        else:
-            e1, e2 = st.columns(2)
-            with e1:
+        with card():
+            section("Status Pelunasan Invoice")
+            if not can_read("Invoice"):
+                locked_notice("Invoice")
+            elif df_inv_f.empty:
+                st.info("Belum ada Invoice pada filter ini.")
+            else:
                 plot(chart_invoice_status(df_inv_f))
-            with e2:
+    with c_e:
+        with card():
+            section("Aging Piutang berdasarkan Jatuh Tempo")
+            if not can_read("Invoice"):
+                locked_notice("Invoice")
+            elif df_inv_f.empty:
+                st.info("Belum ada Invoice pada filter ini.")
+            else:
                 plot(chart_aging(df_inv_f))
 
-
+# ==============================================================================
+# TAB 2: ORDER-TO-DELIVERY & LINEAGE
+# ==============================================================================
 with tab2:
     section("Penelusuran End-to-End Transaksi & Dokumen (Data Lineage)")
     st.caption("Keterkaitan relasional: Sales Order → Work Order → Delivery → Invoice → Payment → Arsip DMS.")
@@ -504,7 +571,7 @@ with tab2:
     steps.append(step(5, "Pelanggan (MDM)", "Customer", cust_row["id_customer"], "Verified",
                       f"{short(nm, 24)} · NPWP {cust_row['npwp']}"))
 
-    st.markdown('<div class="flow">' + '<div class="arrow">›</div>'.join(steps) + '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="flow">' + "".join(steps) + "</div>", unsafe_allow_html=True)
 
     with st.expander("Rincian Work Order, Delivery, Invoice & Pembayaran untuk SO ini"):
         if can_read("Work Order"):
@@ -527,23 +594,30 @@ with tab2:
     else:
         st.dataframe(related_docs, width="stretch", hide_index=True)
 
-
+# ==============================================================================
+# TAB 3: MASTER DATA & DMS
+# ==============================================================================
 with tab3:
     n_dup = int(df_cust["is_duplicate_npwp"].sum())
     n_nokontak = int(df_cust["is_missing_kontak"].sum())
+    n_bb = int(df_inv["jenis_barang"].eq("Bahan_Baku").sum())
+    n_pj = int(df_inv["jenis_barang"].eq("Produk_Jadi").sum())
+
     m1, m2, m3, m4 = st.columns(4)
     with m1:
         kpi_card("Customer Master", fmt_num(len(df_cust)),
-                 f"{n_dup} NPWP ganda · {n_nokontak} kontak kosong", "warn" if (n_dup or n_nokontak) else "good")
+                 f"{n_dup} NPWP ganda", "warn" if n_dup else "good", sub=f"{n_nokontak} kontak kosong")
     with m2:
-        kpi_card("Product Master", fmt_num(len(df_prod)), f"{df_prod['kategori'].nunique()} kategori", "neutral")
+        kpi_card("Product Master", fmt_num(len(df_prod)), f"{df_prod['kategori'].nunique()} kategori",
+                 sub="Katalog produk Commercial Printing")
     with m3:
-        kpi_card("Material & Stock Master", fmt_num(len(df_inv)),
-                 f"{int(df_inv['jenis_barang'].eq('Bahan_Baku').sum())} bahan baku · "
-                 f"{int(df_inv['jenis_barang'].eq('Produk_Jadi').sum())} produk jadi", "neutral")
+        kpi_card("Material & Stock Master", fmt_num(len(df_inv)), f"{n_bb} bahan baku",
+                 sub=f"{n_pj} produk jadi")
     with m4:
-        kpi_card("Dokumen Terarsip (DMS)", fmt_num(len(df_dms)), "Terhubung via no_referensi", "neutral")
+        kpi_card("Dokumen Terarsip (DMS)", fmt_num(len(df_dms)), "Terhubung via no_referensi",
+                 sub="PO, desain, surat jalan, invoice")
 
+    st.write("")
     section("Repositori Master Data (Single Source of Truth) & Data Referensi")
     mdm_choice = st.radio(
         "Domain Master Data:",
@@ -560,13 +634,15 @@ with tab3:
             st.dataframe(
                 df_cust[["id_customer", "nama_customer_clean", "alamat", "kontak", "npwp", "is_duplicate_npwp"]],
                 width="stretch", hide_index=True,
+                column_config={"alamat": st.column_config.TextColumn("alamat", width="large")},
             )
     elif mdm_choice == "Product Master (product)":
         if not can_read("Product"):
             st.error(f"Akses Ditolak: Peran {role_info['code']} tidak memiliki otorisasi akses ke tabel product.")
         else:
             st.caption(f"Otorisasi Akses Peran {role_info['code']}: {role_info['permissions'].get('Product')}")
-            st.dataframe(df_prod, width="stretch", hide_index=True)
+            st.dataframe(df_prod, width="stretch", hide_index=True,
+                         column_config={"spesifikasi": st.column_config.TextColumn("spesifikasi", width="large")})
     elif mdm_choice == "Material & Stock Master (inventory)":
         if not can_read("Inventory"):
             st.error(f"Akses Ditolak: Peran {role_info['code']} tidak memiliki otorisasi akses ke tabel inventory.")
@@ -587,40 +663,49 @@ with tab3:
             {"Tabel Referensi": "ref_klasifikasi", "Domain Nilai Standar": "Publik, Internal, Confidential, Registered Confidential, Restricted", "Tabel Pengguna": "dms_document"},
             {"Tabel Referensi": "ref_peran", "Domain Nilai Standar": "MGT, SAL, PPC, GDG, DST, KEU, IT", "Tabel Pengguna": "app_user"},
         ])
-        st.dataframe(ref_data, width="stretch", hide_index=True)
+        st.dataframe(ref_data, width="stretch", hide_index=True,
+                     column_config={"Domain Nilai Standar": st.column_config.TextColumn("Domain Nilai Standar", width="large")})
 
+    st.write("")
     section("Registri Dokumen pada DMS")
     klas_col = next((c for c in ["klasifikasi", "klasifikasi_dokumen"] if c in df_dms.columns), None)
     if klas_col:
         d1, d2 = st.columns([1, 2])
         with d1:
-            kc = df_dms[klas_col].value_counts().reset_index()
-            kc.columns = ["Klasifikasi", "Jumlah"]
-            fig_k = px.bar(kc.sort_values("Jumlah"), x="Jumlah", y="Klasifikasi", orientation="h", text="Jumlah",
-                           color_discrete_sequence=[PALETTE["steel"]])
-            fig_k.update_traces(textposition="outside", cliponaxis=False)
-            plot(style_fig(fig_k, 300))
+            with card():
+                section("Dokumen per Klasifikasi")
+                kc = df_dms[klas_col].value_counts().reset_index()
+                kc.columns = ["Klasifikasi", "Jumlah"]
+                fig_k = px.bar(kc.sort_values("Jumlah"), x="Jumlah", y="Klasifikasi", orientation="h", text="Jumlah",
+                               color_discrete_sequence=[PALETTE["steel"]])
+                fig_k.update_traces(textposition="outside", cliponaxis=False)
+                fig_k.update_yaxes(title=None)
+                plot(style_fig(fig_k, 300))
         with d2:
-            st.dataframe(df_dms, width="stretch", hide_index=True, height=300)
+            st.dataframe(df_dms, width="stretch", hide_index=True, height=360)
     else:
         st.dataframe(df_dms, width="stretch", hide_index=True)
 
-
+# ==============================================================================
+# TAB 4: ETL PIPELINE & DATA QUALITY
+# ==============================================================================
 with tab4:
     avg_dq = df_dq["Skor (%)"].mean()
     n_ok = int((df_dq["Skor (%)"] >= df_dq["Target (%)"]).sum())
+
     q1, q2, q3 = st.columns(3)
     with q1:
         kpi_card("Rata-rata Skor Kualitas Data", f"{fmt_num(avg_dq, 1)}%", "6 dimensi DAMA-DMBOK",
-                 "good" if avg_dq >= 90 else "warn")
+                 "good" if avg_dq >= 90 else "warn", sub="Completeness hingga Uniqueness")
     with q2:
         kpi_card("Dimensi Memenuhi Target SLA", f"{n_ok} / {len(df_dq)}", "Skor aktual ≥ target",
-                 "good" if n_ok == len(df_dq) else "warn")
+                 "good" if n_ok == len(df_dq) else "warn", sub="Dibandingkan target SLA per dimensi")
     with q3:
-        kpi_card("Job ETL Terdaftar", fmt_num(len(df_etl)), "ETL-01 s.d. ETL-06 (batch harian)", "neutral")
+        kpi_card("Job ETL Terdaftar", fmt_num(len(df_etl)), "Batch harian",
+                 sub="ETL-01 s.d. ETL-06")
 
-    col_dq1, col_dq2 = st.columns([3, 2])
-    with col_dq1:
+    st.write("")
+    with card():
         section("Evaluasi 6 Dimensi Kualitas Data (DAMA-DMBOK)")
         bar_colors = [PALETTE["teal"] if s >= t else PALETTE["amber"]
                       for s, t in zip(df_dq["Skor (%)"], df_dq["Target (%)"])]
@@ -631,12 +716,20 @@ with tab4:
         fig_dq.add_trace(go.Scatter(x=df_dq["Dimensi"], y=df_dq["Target (%)"], name="Target SLA (%)",
                                     mode="lines+markers",
                                     line=dict(color=PALETTE["navy"], width=2, dash="dash")))
-        fig_dq.update_yaxes(range=[max(0, df_dq["Skor (%)"].min() - 10), 105], title="Skor (%)")
-        plot(style_fig(fig_dq, 330))
+        fig_dq.update_yaxes(range=[max(0, df_dq["Skor (%)"].min() - 10), 108], title="Skor (%)")
+        plot(style_fig(fig_dq, 320))
         st.caption("Hijau: memenuhi target SLA · Oranye: di bawah target.")
-    with col_dq2:
-        section("Rincian Temuan & Aturan Validasi")
-        st.dataframe(df_dq[["Dimensi", "Skor (%)", "Temuan Utama"]], width="stretch", hide_index=True, height=330)
+
+    section("Rincian Temuan & Aturan Validasi")
+    st.dataframe(
+        df_dq[["Dimensi", "Skor (%)", "Target (%)", "Temuan Utama"]],
+        width="stretch", hide_index=True,
+        column_config={
+            "Skor (%)": st.column_config.NumberColumn("Skor (%)", format="%.1f"),
+            "Target (%)": st.column_config.NumberColumn("Target (%)", format="%.1f"),
+            "Temuan Utama": st.column_config.TextColumn("Temuan Utama", width="large"),
+        },
+    )
 
     section("Log Eksekusi Batch Harian (ETL-01 s.d. ETL-06)")
     st.dataframe(df_etl, width="stretch", hide_index=True)
@@ -650,7 +743,9 @@ with tab4:
         anom_pay = df_pay[df_pay["status_verifikasi"] != "Verified"]
         st.dataframe(anom_pay, width="stretch", hide_index=True)
 
-
+# ==============================================================================
+# TAB 5: DATA GOVERNANCE & RBAC
+# ==============================================================================
 with tab5:
     section("Kebijakan Pengelolaan Data (Data Governance)")
     gov_df = pd.DataFrame([
@@ -663,8 +758,15 @@ with tab5:
         {"Kebijakan": "Integrasi Data", "Peran Penanggung Jawab": "IT Integrator & Cross-Functional Units", "Data Clearance": "System Integration & Middleware Exchange Clearance"},
         {"Kebijakan": "Pemeliharaan Data", "Peran Penanggung Jawab": "Data Owner & Auditor Internal / Manajemen", "Data Clearance": "Audit & Change Approval Clearance"},
     ])
-    st.dataframe(gov_df, width="stretch", hide_index=True)
+    st.dataframe(
+        gov_df, width="stretch", hide_index=True,
+        column_config={
+            "Peran Penanggung Jawab": st.column_config.TextColumn(width="large"),
+            "Data Clearance": st.column_config.TextColumn(width="large"),
+        },
+    )
 
+    st.write("")
     section("Matriks Hak Akses Berbasis Peran (Role-Based Access Control)")
     st.caption("C = Create, R = Read, U = Update, D* = Delete terbatas sesuai kebijakan retensi, (-) = tidak ada akses. "
                "Baris yang disorot adalah peran yang sedang aktif.")
@@ -681,10 +783,11 @@ with tab5:
 
     st.dataframe(df_rbac_matrix.style.apply(highlight_active, axis=1), width="stretch", hide_index=True)
 
-    section("Risk Assessment & Mitigasi Keamanan (Skor = Likelihood × Impact)")
+    st.write("")
+    section("Risk Assessment (Skor = Likelihood × Impact)")
     risk_df = pd.DataFrame([
         {"ID": "R1", "Risiko Teridentifikasi": "Akses tidak sah terhadap data pelanggan", "L": 3, "I": 5, "Pengendalian": "RBAC, MFA, dan review hak akses"},
-        {"ID": "R2", "Risiko Teridentifikasi": "Kebocoran file desain atau spesifikasi cetak", "L": 3, "I": 5, "Pengendalian": "Enkripsi, pembatasan akses DMS, kontrol distribusi"},
+        {"ID": "R2", "Risiko Teridentifikasi": "Kebocoran file desain atau spesifikasi cetak", "L": 3, "I": 5, "Pengendalian": "Enkripsi, pembatasan akses DMS, kontrol distribusi dokumen"},
         {"ID": "R3", "Risiko Teridentifikasi": "Serangan ransomware terhadap ERP", "L": 3, "I": 5, "Pengendalian": "Segmentasi jaringan, proteksi endpoint, immutable backup"},
         {"ID": "R4", "Risiko Teridentifikasi": "Gangguan ketersediaan database ERP", "L": 3, "I": 5, "Pengendalian": "High Availability (HA), monitoring, failover DR Site"},
         {"ID": "R5", "Risiko Teridentifikasi": "Perubahan Sales Order tanpa otorisasi", "L": 3, "I": 4, "Pengendalian": "Otorisasi berjenjang dan audit trail"},
@@ -696,32 +799,46 @@ with tab5:
 
     r_left, r_right = st.columns([2, 3])
     with r_left:
-        z = [[l * i for i in range(1, 6)] for l in range(1, 6)]
-        fig_hm = go.Figure(go.Heatmap(
-            z=z, x=[1, 2, 3, 4, 5], y=[1, 2, 3, 4, 5], zmin=1, zmax=25, showscale=False, hoverinfo="skip",
-            colorscale=[[0, "#DDEBE7"], [0.1875, "#DDEBE7"], [0.1875, "#F7E8C6"], [0.4375, "#F7E8C6"],
-                        [0.4375, "#F0C2BC"], [1, "#F0C2BC"]],
-            text=z, texttemplate="%{text}", textfont=dict(color="#94A3B8", size=11),
-        ))
-        grp = risk_df.groupby(["L", "I"])["ID"].apply(list).reset_index()
-        grp["txt"] = grp["ID"].apply(lambda ids: "<br>".join(", ".join(ids[i:i + 2]) for i in range(0, len(ids), 2)))
-        fig_hm.add_trace(go.Scatter(
-            x=grp["I"], y=grp["L"], mode="text", text=grp["txt"], showlegend=False,
-            textfont=dict(color=PALETTE["navy"], size=13, family="Segoe UI, sans-serif"),
-            hovertext=grp["ID"].apply(", ".join), hoverinfo="text",
-        ))
-        fig_hm.update_xaxes(title="Impact (I)", tickmode="linear", dtick=1, showgrid=False)
-        fig_hm.update_yaxes(title="Likelihood (L)", tickmode="linear", dtick=1, showgrid=False)
-        plot(style_fig(fig_hm, 340))
-        st.caption("Hijau: rendah · Kuning: sedang · Merah: tinggi (skor ≥ 12).")
+        with card():
+            section("Peta Risiko (Likelihood × Impact)")
+            z = [[l * i for i in range(1, 6)] for l in range(1, 6)]
+            fig_hm = go.Figure(go.Heatmap(
+                z=z, x=[1, 2, 3, 4, 5], y=[1, 2, 3, 4, 5], zmin=1, zmax=25, showscale=False, hoverinfo="skip",
+                colorscale=[[0, "#DDEBE7"], [0.1875, "#DDEBE7"], [0.1875, "#F7E8C6"], [0.4375, "#F7E8C6"],
+                            [0.4375, "#F0C2BC"], [1, "#F0C2BC"]],
+                text=z, texttemplate="%{text}", textfont=dict(color="#94A3B8", size=11),
+            ))
+            grp = risk_df.groupby(["L", "I"])["ID"].apply(list).reset_index()
+            grp["txt"] = grp["ID"].apply(lambda ids: "<br>".join(", ".join(ids[i:i + 2]) for i in range(0, len(ids), 2)))
+            fig_hm.add_trace(go.Scatter(
+                x=grp["I"], y=grp["L"], mode="text", text=grp["txt"], showlegend=False,
+                textfont=dict(color=PALETTE["navy"], size=13, family=PLOT_FONT),
+                hovertext=grp["ID"].apply(", ".join), hoverinfo="text",
+            ))
+            fig_hm.update_xaxes(title="Impact (I)", tickmode="linear", dtick=1, showgrid=False)
+            fig_hm.update_yaxes(title="Likelihood (L)", tickmode="linear", dtick=1, showgrid=False)
+            plot(style_fig(fig_hm, 340))
+            st.caption("Hijau: rendah · Kuning: sedang · Merah: tinggi (skor ≥ 12).")
     with r_right:
         st.dataframe(
-            risk_df[["ID", "Risiko Teridentifikasi", "Skor (LxI)", "Tingkat", "Pengendalian"]],
+            risk_df[["ID", "Risiko Teridentifikasi", "L", "I", "Skor (LxI)", "Tingkat"]],
             width="stretch", hide_index=True, height=340,
             column_config={
+                "Risiko Teridentifikasi": st.column_config.TextColumn(width="large"),
                 "Skor (LxI)": st.column_config.ProgressColumn("Skor (LxI)", min_value=0, max_value=25, format="%d"),
             },
         )
+
+    st.write("")
+    section("Mitigasi Risiko")
+    st.dataframe(
+        risk_df[["ID", "Risiko Teridentifikasi", "Tingkat", "Pengendalian"]],
+        width="stretch", hide_index=True,
+        column_config={
+            "Risiko Teridentifikasi": st.column_config.TextColumn(width="large"),
+            "Pengendalian": st.column_config.TextColumn("Rekomendasi Pengendalian", width="large"),
+        },
+    )
 
 st.caption("Sumber rancangan: Laporan Tugas Besar Management Data Enterprise — Analisis dan Perancangan Arsitektur Data "
            "PT Jasuindo Tiga Perkasa Tbk · Framework DAMA-DMBOK.")
