@@ -196,7 +196,7 @@ def style_fig(fig, height=320, legend="bottom"):
 
 
 def plot(fig):
-    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
+    st.plotly_chart(fig, use_container_width=True, theme=None, config={"displayModeBar": False})
 
 
 # ==============================================================================
@@ -576,15 +576,15 @@ with tab2:
     with st.expander("Rincian Work Order, Delivery, Invoice & Pembayaran untuk SO ini"):
         if can_read("Work Order"):
             st.markdown("**Work Order**")
-            st.dataframe(wo_rows, width="stretch", hide_index=True)
+            st.dataframe(wo_rows, use_container_width=True, hide_index=True)
         if can_read("Delivery"):
             st.markdown("**Delivery**")
-            st.dataframe(del_rows, width="stretch", hide_index=True)
+            st.dataframe(del_rows, use_container_width=True, hide_index=True)
         if can_read("Invoice"):
             st.markdown("**Invoice**")
-            st.dataframe(inv_rows, width="stretch", hide_index=True)
+            st.dataframe(inv_rows, use_container_width=True, hide_index=True)
             st.markdown("**Payment**")
-            st.dataframe(pay_rows, width="stretch", hide_index=True)
+            st.dataframe(pay_rows, use_container_width=True, hide_index=True)
 
     section("Arsip Dokumen Terkait pada DMS (Document Management System)")
     ref_ids = [selected_so] + del_rows["no_sj"].tolist()
@@ -592,7 +592,7 @@ with tab2:
     if related_docs.empty:
         st.info("Belum ada dokumen DMS yang tertaut ke Sales Order ini.")
     else:
-        st.dataframe(related_docs, width="stretch", hide_index=True)
+        st.dataframe(related_docs, use_container_width=True, hide_index=True)
 
 # ==============================================================================
 # TAB 3: MASTER DATA & DMS
@@ -633,7 +633,7 @@ with tab3:
             st.caption(f"Otorisasi Akses Peran {role_info['code']}: {role_info['permissions'].get('Customer')}")
             st.dataframe(
                 df_cust[["id_customer", "nama_customer_clean", "alamat", "kontak", "npwp", "is_duplicate_npwp"]],
-                width="stretch", hide_index=True,
+                use_container_width=True, hide_index=True,
                 column_config={"alamat": st.column_config.TextColumn("alamat", width="large")},
             )
     elif mdm_choice == "Product Master (product)":
@@ -641,14 +641,14 @@ with tab3:
             st.error(f"Akses Ditolak: Peran {role_info['code']} tidak memiliki otorisasi akses ke tabel product.")
         else:
             st.caption(f"Otorisasi Akses Peran {role_info['code']}: {role_info['permissions'].get('Product')}")
-            st.dataframe(df_prod, width="stretch", hide_index=True,
+            st.dataframe(df_prod, use_container_width=True, hide_index=True,
                          column_config={"spesifikasi": st.column_config.TextColumn("spesifikasi", width="large")})
     elif mdm_choice == "Material & Stock Master (inventory)":
         if not can_read("Inventory"):
             st.error(f"Akses Ditolak: Peran {role_info['code']} tidak memiliki otorisasi akses ke tabel inventory.")
         else:
             st.caption(f"Otorisasi Akses Peran {role_info['code']}: {role_info['permissions'].get('Inventory')}")
-            st.dataframe(df_inv, width="stretch", hide_index=True)
+            st.dataframe(df_inv, use_container_width=True, hide_index=True)
     else:
         ref_data = pd.DataFrame([
             {"Tabel Referensi": "ref_status_so", "Domain Nilai Standar": "Draft, Approved, In_Production, Delivered, Closed", "Tabel Pengguna": "sales_order"},
@@ -663,7 +663,7 @@ with tab3:
             {"Tabel Referensi": "ref_klasifikasi", "Domain Nilai Standar": "Publik, Internal, Confidential, Registered Confidential, Restricted", "Tabel Pengguna": "dms_document"},
             {"Tabel Referensi": "ref_peran", "Domain Nilai Standar": "MGT, SAL, PPC, GDG, DST, KEU, IT", "Tabel Pengguna": "app_user"},
         ])
-        st.dataframe(ref_data, width="stretch", hide_index=True,
+        st.dataframe(ref_data, use_container_width=True, hide_index=True,
                      column_config={"Domain Nilai Standar": st.column_config.TextColumn("Domain Nilai Standar", width="large")})
 
     st.write("")
@@ -682,9 +682,9 @@ with tab3:
                 fig_k.update_yaxes(title=None)
                 plot(style_fig(fig_k, 300))
         with d2:
-            st.dataframe(df_dms, width="stretch", hide_index=True, height=360)
+            st.dataframe(df_dms, use_container_width=True, hide_index=True, height=360)
     else:
-        st.dataframe(df_dms, width="stretch", hide_index=True)
+        st.dataframe(df_dms, use_container_width=True, hide_index=True)
 
 # ==============================================================================
 # TAB 4: ETL PIPELINE & DATA QUALITY
@@ -723,7 +723,7 @@ with tab4:
     section("Rincian Temuan & Aturan Validasi")
     st.dataframe(
         df_dq[["Dimensi", "Skor (%)", "Target (%)", "Temuan Utama"]],
-        width="stretch", hide_index=True,
+        use_container_width=True, hide_index=True,
         column_config={
             "Skor (%)": st.column_config.NumberColumn("Skor (%)", format="%.1f"),
             "Target (%)": st.column_config.NumberColumn("Target (%)", format="%.1f"),
@@ -732,16 +732,16 @@ with tab4:
     )
 
     section("Log Eksekusi Batch Harian (ETL-01 s.d. ETL-06)")
-    st.dataframe(df_etl, width="stretch", hide_index=True)
+    st.dataframe(df_etl, use_container_width=True, hide_index=True)
 
     with st.expander("Antrean Perbaikan Data Steward (Anomali Terdeteksi ETL)"):
         st.markdown("**1. Duplikasi NPWP & Kontak Kosong pada `customer` (ETL-01):**")
         anom_cust = df_cust[df_cust["is_duplicate_npwp"] | df_cust["is_missing_kontak"]]
         st.dataframe(anom_cust[["id_customer", "nama_customer", "kontak", "npwp"]],
-                     width="stretch", hide_index=True)
+                     use_container_width=True, hide_index=True)
         st.markdown("**2. Pembayaran Belum Terverifikasi yang Ditahan (ETL-06):**")
         anom_pay = df_pay[df_pay["status_verifikasi"] != "Verified"]
-        st.dataframe(anom_pay, width="stretch", hide_index=True)
+        st.dataframe(anom_pay, use_container_width=True, hide_index=True)
 
 # ==============================================================================
 # TAB 5: DATA GOVERNANCE & RBAC
@@ -759,7 +759,7 @@ with tab5:
         {"Kebijakan": "Pemeliharaan Data", "Peran Penanggung Jawab": "Data Owner & Auditor Internal / Manajemen", "Data Clearance": "Audit & Change Approval Clearance"},
     ])
     st.dataframe(
-        gov_df, width="stretch", hide_index=True,
+        gov_df, use_container_width=True, hide_index=True,
         column_config={
             "Peran Penanggung Jawab": st.column_config.TextColumn(width="large"),
             "Data Clearance": st.column_config.TextColumn(width="large"),
@@ -781,7 +781,7 @@ with tab5:
         active = row["Peran"] == selected_role_label
         return ["background-color: #E8EEF6; font-weight: 700" if active else "" for _ in row]
 
-    st.dataframe(df_rbac_matrix.style.apply(highlight_active, axis=1), width="stretch", hide_index=True)
+    st.dataframe(df_rbac_matrix.style.apply(highlight_active, axis=1), use_container_width=True, hide_index=True)
 
     st.write("")
     section("Risk Assessment (Skor = Likelihood × Impact)")
@@ -822,7 +822,7 @@ with tab5:
     with r_right:
         st.dataframe(
             risk_df[["ID", "Risiko Teridentifikasi", "L", "I", "Skor (LxI)", "Tingkat"]],
-            width="stretch", hide_index=True, height=340,
+            use_container_width=True, hide_index=True, height=340,
             column_config={
                 "Risiko Teridentifikasi": st.column_config.TextColumn(width="large"),
                 "Skor (LxI)": st.column_config.ProgressColumn("Skor (LxI)", min_value=0, max_value=25, format="%d"),
@@ -833,7 +833,7 @@ with tab5:
     section("Mitigasi Risiko")
     st.dataframe(
         risk_df[["ID", "Risiko Teridentifikasi", "Tingkat", "Pengendalian"]],
-        width="stretch", hide_index=True,
+        use_container_width=True, hide_index=True,
         column_config={
             "Risiko Teridentifikasi": st.column_config.TextColumn(width="large"),
             "Pengendalian": st.column_config.TextColumn("Rekomendasi Pengendalian", width="large"),
