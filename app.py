@@ -183,6 +183,8 @@ def kpi_card(label, value, chip, tone="neutral", sub="", locked=False):
 def style_fig(fig, height=320, legend="bottom"):
     fig.update_layout(
         height=height,
+        # Hindari drag yang tidak sengaja mengubah skala diagram.
+        dragmode=False,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF",
         font=dict(family=PLOT_FONT, size=12, color=PALETTE["ink"]),
         margin=dict(l=8, r=8, t=8, b=8),
@@ -196,7 +198,12 @@ def style_fig(fig, height=320, legend="bottom"):
 
 
 def plot(fig):
-    st.plotly_chart(fig, use_container_width=True, theme=None, config={"displayModeBar": False})
+    st.plotly_chart(
+        fig,
+        width="stretch",
+        theme=None,
+        config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False},
+    )
 
 
 # ==============================================================================
